@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.0
+
+`workspace.usage()` returns the workspace's plan, credits left and how much of each allowance is used
+(`WorkspaceUsage`), from `GET /workspaces/{id}/usage`.
+
+Breaking: API keys are retired. `new Nemu({ api_key })` is gone; create the client from an
+Application's tokens with `new Nemu({ client_id, client_secret, tokens })`, or through `NemuOAuth`
+or `NemuDevice` as before. The retired gateway resources are removed: `nemu.quotas`,
+`nemu.metrics`, `nemu.indexes`, `ws.prompts`, `ws.mappings`, `ws.workflows`, and the workspace budget (`get_budget`, `set_budget`), with their
+types and endpoints. The models.dev catalog is retired too: `ProviderSource` is only `"custom"` and
+`providers.create` no longer takes `models_dev_id`. The scope table follows the platform: `budget`, `indexes`, `prompts`, `mapping`, `keys`,
+`usage` and `quotas` are gone, with their aliases, and `memory` is an alias for `context`. Workspaces no longer carry `budget`, and their `stats` are only `member_count` and `provider_count`; providers no longer carry `user_agent` or `models_dev_id`, and `is_personal` is new on workspaces. The Models API is retired: `ws.models`, the `Model` entity, its types, the `/models` endpoints and the `models` scope are removed. Requests send `nemu-sdk/3.0.0`.
+
 ## 2.0.2
 
 Requests name the SDK and its version in the `User-Agent` header (`nemu-sdk/2.0.2`), so Nemu can

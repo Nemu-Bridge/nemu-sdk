@@ -14,25 +14,10 @@ const PLATFORM_SCOPES = [
   "workspaces:read",
   "workspaces:write",
   "workspaces:delete",
-  "budget:read",
-  "budget:write",
-  "indexes:read",
-  "indexes:write",
   "members:read",
   "members:write",
   "providers:read",
   "providers:write",
-  "models:read",
-  "models:write",
-  "prompts:read",
-  "prompts:write",
-  "mapping:read",
-  "mapping:write",
-  "keys:read",
-  "keys:write",
-  "usage:read",
-  "quotas:read",
-  "quotas:write",
   "context:read",
   "context:write",
 ];
@@ -64,12 +49,14 @@ describe("the scopes the calls in this SDK actually need", () => {
     expect(build_scopes("workspaces", "delete")).toEqual(["workspaces:delete"]);
   });
 
-  test("budget is grantable, since get_budget and set_budget exist", () => {
-    expect(build_scopes("budget")).toEqual(["budget:read", "budget:write"]);
+  test("Memory is grantable, since nemu.context exists", () => {
+    expect(build_scopes("context")).toEqual(["context:read", "context:write"]);
   });
 
-  test("indexes is grantable, since the Indexes resource exists", () => {
-    expect(build_scopes("indexes")).toEqual(["indexes:read", "indexes:write"]);
+  test("the retired gateway scopes are refused", () => {
+    for (const retired of ["budget", "indexes", "prompts", "mapping", "keys", "usage", "quotas"]) {
+      expect(() => build_scopes(retired)).toThrow(NemuValidationError);
+    }
   });
 });
 
@@ -86,7 +73,7 @@ describe("building and parsing", () => {
     expect(() => build_scopes("profile", "delete")).toThrow(
       NemuValidationError,
     );
-    expect(() => build_scopes("usage", "write")).toThrow(NemuValidationError);
+    expect(() => build_scopes("context", "delete")).toThrow(NemuValidationError);
   });
 
   test("an unknown resource is refused rather than silently dropped", () => {
@@ -94,20 +81,19 @@ describe("building and parsing", () => {
   });
 
   test("aliases resolve to the resource the platform names", () => {
-    expect(build_scopes("mappings", "read")).toEqual(["mapping:read"]);
-    expect(build_scopes("metrics")).toEqual(["usage:read"]);
-    expect(build_scopes("budgets", "read")).toEqual(["budget:read"]);
-    expect(build_scopes("index", "read")).toEqual(["indexes:read"]);
+    expect(build_scopes("user", "read")).toEqual(["profile:read"]);
+    expect(build_scopes("account")).toEqual(["profile:read"]);
+    expect(build_scopes("memory", "read")).toEqual(["context:read"]);
   });
 
   test("a map selects actions per resource", () => {
     expect(
-      build_scopes({ workspaces: ["read", "delete"], budget: "read" }),
-    ).toEqual(["workspaces:read", "workspaces:delete", "budget:read"]);
+      build_scopes({ workspaces: ["read", "delete"], context: "read" }),
+    ).toEqual(["workspaces:read", "workspaces:delete", "context:read"]);
   });
 
   test("false excludes a resource entirely", () => {
-    expect(build_scopes({ profile: true, budget: false })).toEqual([
+    expect(build_scopes({ profile: true, context: false })).toEqual([
       "profile:read",
     ]);
   });
@@ -119,16 +105,16 @@ describe("building and parsing", () => {
   });
 
   test("output is ordered by the table, not by input order", () => {
-    expect(build_scopes("quotas:read", "profile:read")).toEqual([
+    expect(build_scopes("context:read", "profile:read")).toEqual([
       "profile:read",
-      "quotas:read",
+      "context:read",
     ]);
   });
 
   test("parsing ignores anything the platform would not accept", () => {
-    expect(parse_scopes("profile:read nonsense:read budget:write")).toEqual([
+    expect(parse_scopes("profile:read nonsense:read quotas:write context:write")).toEqual([
       "profile:read",
-      "budget:write",
+      "context:write",
     ]);
   });
 
@@ -138,11 +124,11 @@ describe("building and parsing", () => {
   });
 
   test("formatting round trips through parsing", () => {
-    const formatted = format_scopes("workspaces", "budget");
+    const formatted = format_scopes("workspaces", "context");
     expect(formatted).toBe(
-      "workspaces:read workspaces:write workspaces:delete budget:read budget:write",
+      "workspaces:read workspaces:write workspaces:delete context:read context:write",
     );
-    expect(parse_scopes(formatted)).toEqual(build_scopes("workspaces", "budget"));
+    expect(parse_scopes(formatted)).toEqual(build_scopes("workspaces", "context"));
   });
 
   test("every declared action is reachable from its resource", () => {

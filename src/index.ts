@@ -44,13 +44,6 @@ export type {
 export { User, UserResource } from "./resources/user.js";
 export { Workspace, Workspaces, Member, WorkspaceMembers } from "./resources/workspaces.js";
 export { Provider } from "./resources/providers.js";
-export { Model } from "./resources/models.js";
-export { Prompt } from "./resources/prompts.js";
-export { Mapping } from "./resources/mappings.js";
-export { Workflow } from "./resources/workflows.js";
-export { Index, Indexes } from "./resources/indexes.js";
-export { Quota, Quotas } from "./resources/quotas.js";
-export { Metrics } from "./resources/metrics.js";
 export { Health } from "./resources/health.js";
 export { Context } from "./resources/context.js";
 export type {

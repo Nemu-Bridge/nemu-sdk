@@ -1,7 +1,7 @@
 {
   "name": "@nemu-ai/sdk",
-  "version": "2.0.2",
-  "description": "TypeScript SDK for the Nemu management API: workspaces, providers, models, prompts, quotas and OAuth.",
+  "version": "3.0.0",
+  "description": "TypeScript SDK for Nemu Applications: workspaces, providers, models, Memory and OAuth.",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/types/index.d.ts",

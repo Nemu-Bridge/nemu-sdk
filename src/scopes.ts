@@ -3,27 +3,15 @@ import { NemuValidationError } from "./core/errors.js";
 export const SCOPE_ACTIONS = {
   profile: ["read"],
   workspaces: ["read", "write", "delete"],
-  budget: ["read", "write"],
-  indexes: ["read", "write"],
   members: ["read", "write"],
   providers: ["read", "write"],
-  models: ["read", "write"],
-  prompts: ["read", "write"],
-  mapping: ["read", "write"],
-  keys: ["read", "write"],
-  usage: ["read"],
-  quotas: ["read", "write"],
   context: ["read", "write"],
 } as const;
 
 export const SCOPE_ALIASES = {
   user: "profile",
   account: "profile",
-  mappings: "mapping",
-  metrics: "usage",
-  api_keys: "keys",
-  budgets: "budget",
-  index: "indexes",
+  memory: "context",
 } as const;
 
 export type ScopeResource = keyof typeof SCOPE_ACTIONS;

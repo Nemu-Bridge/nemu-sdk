@@ -39,22 +39,6 @@ export async function request_token(
   return data;
 }
 
-export class ApiKeyProvider implements TokenProvider {
-  constructor(private api_key: string) {
-    if (!/^sk_[a-z]{5}-[a-z]{5}\.[A-Za-z0-9]{40}$/.test(api_key)) {
-      throw new NemuAuthError(
-        "That is not a Nemu API key. Create one on the Keys page of the console.",
-      );
-    }
-  }
-
-  async get_token(): Promise<string> {
-    return this.api_key;
-  }
-
-  invalidate(): void {}
-}
-
 export class OAuthTokenProvider implements TokenProvider {
   private access_token: string;
   private refresh_token?: string;
@@ -94,7 +78,7 @@ export class OAuthTokenProvider implements TokenProvider {
       grant_type: "refresh_token",
       refresh_token: this.refresh_token,
       client_id: this.client_id,
-      client_secret: this.client_secret,
+      ...(this.client_secret === "" ? {} : { client_secret: this.client_secret }),
     });
 
     this.access_token = data.access_token;

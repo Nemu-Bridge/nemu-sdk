@@ -1,20 +1,19 @@
 # @nemu-ai/sdk
 
-The official TypeScript SDK for the Nemu management API.
+The official TypeScript SDK for Nemu Applications: workspaces, providers and Memory.
 
-Server-side only, because it holds a secret: an API key or an OAuth client secret. That is a
-security boundary, not a runtime one: the package has no Node specific imports and uses the
-standard Web Crypto API, so it runs on Node, Bun, Deno, the Edge runtime and Workers alike.
+Server-side only when it holds a client secret. The package has no Node specific imports and uses
+the standard Web Crypto API, so it runs on Node, Bun, Deno, the Edge runtime and Workers alike.
 
-Three clients:
+Everything goes through an **Application**, created on the Applications page of the console. An
+Application gives access to Memory, Studio and workspace settings, never to model calls. API keys
+are retired: a key starting with `sk_` is refused.
 
-- **`Nemu`** takes a workspace API key (`sk_…`), for automating **your own** workspace.
+Three ways in:
+
+- **`Nemu`** takes an Application's tokens, for a server that already holds them.
 - **`NemuOAuth`** runs the "Login with Nemu" flow, for acting **on behalf of a user** who authorizes your app.
 - **`NemuDevice`** runs the device grant, for a CLI or anything else with no safe place to keep a secret.
-
-One API key works everywhere: inference on `api.nemu.cc`, and Context, vaults and workspace
-management here. What it may do is chosen when the key is created on the Keys page:
-inference, Context read and write, and workspace settings read and write.
 
 ## Install
 
@@ -22,37 +21,27 @@ inference, Context read and write, and workspace settings read and write.
 bun add @nemu-ai/sdk
 ```
 
-## API key (your own workspace)
+## An Application's tokens
 
 ```ts
 import { Nemu } from "@nemu-ai/sdk";
 
-const nemu = new Nemu({ api_key: process.env.NEMU_API_KEY! });
+const nemu = new Nemu({
+  client_id: process.env.NEMU_CLIENT_ID!,
+  client_secret: process.env.NEMU_CLIENT_SECRET,
+  tokens: await load_tokens(),
+  on_refresh: (rotated) => save_tokens(rotated),
+});
 
 const ws = await nemu.workspaces.get(workspace_id);
 await ws.update({ name: "renamed" });
-await ws.providers.create({
-  name: "my-provider",
-  priority: 1,
-  compatibility: "OPENAI_COMPATIBLE",
-  base_url: "https://example.com/v1",
-});
+const usage = await ws.usage();
 ```
 
-`base_url` defaults to `https://app.nemu.cc/api/v1`.
+`base_url` defaults to `https://app.nemu.cc/api/v1`. The access token is refreshed for you when it
+expires; leave out `client_secret` for a public Application, such as one used by a CLI.
 
-A key belongs to one workspace and only reaches that workspace. Listing every workspace, the
-account profile and members are not available to a key; use `NemuOAuth` or `NemuDevice` for
-those.
-
-Returned values are **live entities**. `ws.name` is data, `ws.update()` and `ws.delete()` act on it, and workspace-scoped resources are bound sub-resources: `ws.providers`, `ws.models`, `ws.prompts`, `ws.mappings`, `ws.workflows`, `ws.members`.
-
-### Budget
-
-```ts
-const { budget, current_spend, remaining } = await ws.get_budget();
-await ws.set_budget(50);
-```
+Returned values are **live entities**. `ws.name` is data, `ws.update()`, `ws.delete()` and `ws.usage()` (plan, credits left and allowances used) act on it, and workspace-scoped resources are bound sub-resources: `ws.providers`, `ws.members`.
 
 ## Login with Nemu (act on behalf of a user)
 
@@ -66,7 +55,7 @@ const oauth = new NemuOAuth({
 });
 
 const { url, code_verifier, state } = await oauth.authorize_url({
-  scopes: build_scopes({ profile: "read", workspaces: true, models: "read" }),
+  scopes: build_scopes({ profile: "read", workspaces: true, providers: "read" }),
   state: crypto.randomUUID(),
 });
 
@@ -89,7 +78,7 @@ import { NemuDevice } from "@nemu-ai/sdk";
 
 const device = new NemuDevice({ client_id: "nemu_cli" });
 
-const request = await device.request_code({ workspaces: true, models: "read" });
+const request = await device.request_code({ workspaces: true, providers: "read" });
 console.log(`Open ${request.verification_uri} and enter ${request.user_code}`);
 
 const nemu = await device.poll(request);
@@ -112,8 +101,8 @@ import { build_scopes } from "@nemu-ai/sdk";
 
 build_scopes("user", "read", true);
 build_scopes({ user: { read: true } });
-build_scopes({ workspaces: true, models: "read", quotas: ["read", "write"] });
-build_scopes("profile:read", "mapping:write");
+build_scopes({ workspaces: true, providers: "read", members: ["read", "write"] });
+build_scopes("profile:read", "context:write");
 ```
 
 All four forms are accepted, results are deduplicated and returned in canonical order.
@@ -123,17 +112,17 @@ All four forms are accepted, results are deduplicated and returned in canonical 
 | `build_scopes(resource, action, enabled?)` | One resource. `enabled: false` yields `[]`, which makes conditional scopes easy |
 | `build_scopes(map)` | `true` means every action the resource supports, or pass `"read"`, `["read", "write"]`, or `{ read: true, write: false }` |
 | `build_scopes("resource:action", …)` | Validate scope strings you already have |
-| `build_scopes("workspaces", "models")` | Bare resource names expand to every action they support |
+| `build_scopes("workspaces", "providers")` | Bare resource names expand to every action they support |
 
 `authorize_url` accepts any of these directly, so `build_scopes` is optional:
 
 ```ts
-await oauth.authorize_url({ scopes: { workspaces: true, usage: "read" } });
+await oauth.authorize_url({ scopes: { workspaces: true, context: "read" } });
 ```
 
-Aliases are accepted for the names that differ from the resource they guard: `user` and `account` map to `profile`, `mappings` maps to `mapping`, `metrics` maps to `usage`, `api_keys` maps to `keys`, `budgets` maps to `budget`, and `index` maps to `indexes`.
+Aliases are accepted for the names that differ from the resource they guard: `user` and `account` map to `profile`, and `memory` maps to `context`.
 
-Companions: `format_scopes(...)` returns the space-separated string, `parse_scopes(str)` reads a scope string back into a validated list, `is_scope(str)` narrows a string, and `ALL_SCOPES` is the canonical list of all 23.
+Companions: `format_scopes(...)` returns the space-separated string, `parse_scopes(str)` reads a scope string back into a validated list, `is_scope(str)` narrows a string, and `ALL_SCOPES` is the canonical list of all 10.
 
 The full set, in canonical order:
 
@@ -141,46 +130,34 @@ The full set, in canonical order:
 | --- | --- |
 | `profile` | `read` |
 | `workspaces` | `read` `write` `delete` |
-| `budget` | `read` `write` |
-| `indexes` | `read` `write` |
 | `members` | `read` `write` |
 | `providers` | `read` `write` |
-| `models` | `read` `write` |
-| `prompts` | `read` `write` |
-| `mapping` | `read` `write` |
-| `keys` | `read` `write` |
-| `usage` | `read` |
-| `quotas` | `read` `write` |
+| `context` | `read` `write` |
 
-`profile` and `usage` are read-only, and `workspaces` is the only resource with a separate
-`delete`. `build_scopes("profile", "write")` throws.
+`profile` is read-only, and `workspaces` is the only resource with a separate `delete`.
+`build_scopes("profile", "write")` throws.
 
-Three of these guard calls that are easy to miss. `Workspace.delete()` needs `workspaces:delete`,
-`get_budget()` and `set_budget()` need `budget:read` and `budget:write`, and `nemu.indexes` needs
-`indexes:read` and `indexes:write`. Requesting only `workspaces` will not cover any of them.
+One of these guards a call that is easy to miss: `Workspace.delete()` needs `workspaces:delete`,
+which requesting only `workspaces` does not cover.
 
 ## Resources and verbs
 
 | Resource | Access | Verbs |
 | --- | --- | --- |
 | `nemu.user` | account | `get` `me` |
-| `nemu.workspaces` | account | `list` `get` `create` · entity `update` `delete` `get_budget` `set_budget` |
+| `nemu.workspaces` | account | `list` `get` `create` · entity `update` `delete` |
 | `ws.members` | workspace | `list` `invite` · entity `update_role` `remove` |
-| `ws.providers` / `ws.models` / `ws.prompts` / `ws.mappings` | workspace | `list` `get` `create` · entity `update` `delete` |
-| `ws.workflows` | workspace | `list` `get` (read-only) |
-| `nemu.indexes` | account | `list` `get` `create` `delete` |
-| `nemu.quotas` | account | `list` `get` · entity `update` `delete` |
-| `nemu.metrics` | account | `list` `get` (read-only) |
+| `ws.providers` | workspace | `list` `get` `create` · entity `update` `delete` |
+| `nemu.context` | workspace | Memory projects and entries |
 | `nemu.health` | none | `check` |
 | `nemu.version()` | none | supported API versions |
 
-`list()` on providers, models, prompts, mappings, and workflows accepts server-side filters, for example `ws.models.list({ type: "chat", provider_id })`.
+`list()` on providers accepts server-side filters, for example `ws.providers.list({ compatibility: "ANTHROPIC" })`.
 
 ### Things the API does that the types cannot express
 
 - Creates always land in the account's **default workspace**. Scoping a create through `ws.providers.create(...)` does not override that.
 - `list` and `get` are genuinely workspace-scoped, so reads and writes can disagree if the workspace is not the default one.
-- Indexes are resolved from the default workspace and are exposed on the client as `nemu.indexes`, not per workspace.
 - `update()` re-reads the entity after the write, because the API returns no body on `PATCH`.
 
 ## Options

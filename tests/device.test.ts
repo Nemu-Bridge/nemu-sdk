@@ -182,8 +182,7 @@ describe("polling", () => {
         scope: "profile:read",
       });
     const nemu = await make().poll(AUTHORIZATION);
-    expect(nemu.mode).toBe("oauth");
-    expect(nemu.tokens?.access_token).toBe("at");
-    expect(nemu.tokens?.refresh_token).toBe("rt");
+    expect(nemu.tokens.access_token).toBe("at");
+    expect(nemu.tokens.refresh_token).toBe("rt");
   });
 });
