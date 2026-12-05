@@ -13,7 +13,7 @@ export const LATEST_API_VERSION: ApiVersion =
 
 export const API_VERSION_HEADER = "Nemu-Api-Version";
 
-export const SDK_VERSION = "3.0.0";
+export const SDK_VERSION = "3.1.0";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 

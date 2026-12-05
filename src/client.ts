@@ -5,6 +5,7 @@ import { Workspaces } from "./resources/workspaces.js";
 import { Health } from "./resources/health.js";
 import { Context } from "./resources/context.js";
 import { UserResource } from "./resources/user.js";
+import { Studio } from "./resources/studio.js";
 import type {
   NemuApplicationConfig,
   NemuOptions,
@@ -30,6 +31,7 @@ export class Nemu {
   workspaces!: Workspaces;
   health!: Health;
   context!: Context;
+  studio!: Studio;
   private _http!: HttpClient;
   private _oauth_provider!: OAuthTokenProvider;
 
@@ -53,6 +55,7 @@ export class Nemu {
     this.workspaces = new Workspaces(ctx);
     this.health = new Health(ctx);
     this.context = new Context(ctx);
+    this.studio = new Studio(ctx);
   }
 
   version(): Promise<VersionInfo> {

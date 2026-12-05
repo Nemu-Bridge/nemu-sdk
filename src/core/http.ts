@@ -155,6 +155,79 @@ export class HttpClient {
     throw new NemuNetworkError("Max retries exceeded");
   }
 
+  async call_tool(
+    name: string,
+    args: Record<string, unknown>,
+    timeout_ms = 120_000,
+  ): Promise<{ text: string; data: Record<string, unknown> }> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout_ms);
+    try {
+      const response = await this.fetch_impl(`${this.origin}/api/mcp?toolkits=studio`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json",
+          authorization: `Bearer ${await this.tokens.get_token()}`,
+          [API_VERSION_HEADER]: this.api_version,
+          "user-agent": `nemu-sdk/${SDK_VERSION}`,
+          ...this.headers,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const parsed: any = await response.json().catch(() => null);
+      if (!response.ok) this.raise(response.status, parsed);
+      if (parsed?.error?.message) throw new NemuError(parsed.error.message);
+      const result = parsed?.result;
+      if (result === undefined || result === null) throw new NemuError("Nemu sent an empty answer.");
+      const text = (Array.isArray(result.content) ? result.content : [])
+        .map((part: { text?: string }) => part.text ?? "")
+        .filter((part: string) => part.length > 0)
+        .join("\n");
+      if (result.isError === true) throw new NemuError(text || "The tool failed.");
+      return { text, data: (result.structuredContent ?? {}) as Record<string, unknown> };
+    } catch (err) {
+      clearTimeout(timer);
+      if (err instanceof NemuError) throw err;
+      throw new NemuNetworkError();
+    }
+  }
+
+  async get_bytes(path: string): Promise<{ bytes: Uint8Array; media_type: string; name: string | null }> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(this.timeout, 120_000));
+    try {
+      const response = await this.fetch_impl(`${this.base_url}${path}`, {
+        method: "GET",
+        headers: {
+          authorization: `Bearer ${await this.tokens.get_token()}`,
+          [API_VERSION_HEADER]: this.api_version,
+          "user-agent": `nemu-sdk/${SDK_VERSION}`,
+          ...this.headers,
+        },
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!response.ok) {
+        const parsed: any = await response.json().catch(() => null);
+        this.raise(response.status, parsed);
+      }
+      const disposition = response.headers.get("content-disposition") ?? "";
+      const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null;
+      return {
+        bytes: new Uint8Array(await response.arrayBuffer()),
+        media_type: response.headers.get("content-type") ?? "application/octet-stream",
+        name,
+      };
+    } catch (err) {
+      clearTimeout(timer);
+      if (err instanceof NemuError) throw err;
+      throw new NemuNetworkError();
+    }
+  }
+
   async get_unversioned<T>(
     path: string,
     opts?: { authenticated?: boolean },

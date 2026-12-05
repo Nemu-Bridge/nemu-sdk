@@ -46,6 +46,17 @@ export { Workspace, Workspaces, Member, WorkspaceMembers } from "./resources/wor
 export { Provider } from "./resources/providers.js";
 export { Health } from "./resources/health.js";
 export { Context } from "./resources/context.js";
+export { Studio } from "./resources/studio.js";
+export type {
+  MakeInput,
+  MakeKind,
+  MakeTier,
+  MakeEffort,
+  MakeResult,
+  MakeArtifactInfo,
+  WaitOptions,
+  PulledFile,
+} from "./resources/studio.js";
 export type {
   ContextProject,
   ContextEntry,
